@@ -11,8 +11,7 @@ from .parser import parse_spec
 from .pytest_codegen import generate_pytest_module
 from .pytest_runner import run_pytest
 from .reporting import (
-    CheckPlan,
-    StatementPlan,
+    build_statement_plans,
     build_verdict_from_pytest,
     render_lvf,
     write_verdict_files,
@@ -91,7 +90,7 @@ def main() -> int:
             run_id=run_id,
             spec_id=args.spec_id,
             statement_count=len(ir.statements),
-            statement_plans=_build_statement_plans(ir),
+            statement_plans=build_statement_plans(ir),
             run_result=run_result,
             artifacts=[],
         )
@@ -111,34 +110,6 @@ def main() -> int:
     print(f"status={verdict.status}")
 
     return 0 if verdict.status == "pass" else 1
-
-
-def _build_statement_plans(ir) -> list[StatementPlan]:
-    plans: list[StatementPlan] = []
-    for statement in ir.statements:
-        checks: list[CheckPlan] = []
-        for idx, value in enumerate(statement.value_checks, start=1):
-            checks.append(
-                CheckPlan(
-                    key=f"value_{idx}",
-                    kind="value",
-                    label=f"{value.left_code} {value.op} {value.right_code}",
-                )
-            )
-        for idx, perf in enumerate(statement.perf_checks, start=1):
-            if perf.warmup_count:
-                perf_args = f"{perf.sample_count}, {perf.warmup_count}"
-            else:
-                perf_args = f"{perf.sample_count}"
-            checks.append(
-                CheckPlan(
-                    key=f"perf_{idx}",
-                    kind="perf",
-                    label=f"{perf.metric}({perf_args}) {perf.op} {perf.threshold}",
-                )
-            )
-        plans.append(StatementPlan(checks=checks))
-    return plans
 
 
 def _default_run_id() -> str:

@@ -77,12 +77,13 @@ class Parser:
         self._expect_value("{")
         statements: list[ExpectStatement] = []
         while self._peek().value != "}":
+            start = self._peek()
             predicates = [self._parse_comparison()]
             while self._peek().kind == "AND":
                 self._advance()
                 predicates.append(self._parse_comparison())
             self._expect_value(";")
-            statements.append(ExpectStatement(predicates=predicates))
+            statements.append(ExpectStatement(predicates, start.line, start.column))
         self._expect_value("}")
         return statements
 
@@ -177,4 +178,4 @@ def parse_spec(source: str) -> SpecDocument:
 
 
 def _unquote(value: str) -> str:
-    return bytes(value[1:-1], "utf-8").decode("unicode_escape")
+    return value[1:-1].encode("raw_unicode_escape").decode("unicode_escape")

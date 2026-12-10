@@ -1,16 +1,23 @@
 [project]
 name = "asl-translator"
-version = "0.1.0"
-description = "Minimal ASL to pytest translator"
+version = "0.2.0"
+description = "Commit-pinned acceptance verification for coding worktrees"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  "fastapi>=0.115,<1",
+  "filelock>=3.16,<4",
+  "pytest>=8.2,<10",
+  "uvicorn>=0.34,<1",
+]
 
 [project.scripts]
+smartworkmate = "smartworkmate.cli:main"
+smartworkmate-accept = "smartworkmate.acceptance_spec.cli:main"
 smartworkmate-acceptance = "smartworkmate.acceptance_spec.cli:main"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.2.0",
+  "httpx>=0.28,<1",
 ]
 
 [build-system]
@@ -19,3 +26,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["smartworkmate*"]
+
+[tool.setuptools.package-data]
+smartworkmate = ["web_dist/*", "web_dist/**/*"]

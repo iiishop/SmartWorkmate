@@ -1,0 +1,143 @@
+/* ==========================================================================
+   SmartWorkmate · Design Tokens v2  (2026-12-10, DEA-695 / Iris)
+   Light, low-noise console. This file is the authoritative visual contract
+   for DEA-694 (Muse). The HTML prototype inlines these exact values.
+   Tailwind mapping notes are comments, not runtime CSS.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Color · surfaces ------------------------------------------------- */
+  --swm-canvas:            #F6F7F9; /* app background                 bg-canvas */
+  --swm-surface:           #FFFFFF; /* cards, drawers, toasts        bg-surface */
+  --swm-surface-sunken:    #F9FAFB; /* inputs, inset wells           bg-sunken */
+  --swm-surface-hover:     #F3F4F6; /* row / ghost hover             bg-hover */
+
+  /* ---- Color · ink ------------------------------------------------------ */
+  --swm-ink-900:           #111827; /* headings, primary button      text-primary */
+  --swm-ink-700:           #374151; /* list item text                text-body */
+  --swm-ink-600:           #6B7280; /* secondary text (4.8:1 on white) text-secondary */
+  --swm-ink-500:           #9CA3AF; /* decorative only, never body copy text-tertiary */
+
+  /* ---- Color · lines ---------------------------------------------------- */
+  --swm-line:              #E5E7EB; /* inputs, focus track, real dividers */
+  --swm-line-soft:         #EEF0F3; /* rarely used; prefer space      */
+
+  /* ---- Color · state accents (status only, never brand/CTA) ------------- */
+  --swm-emerald-600:       #16A34A; /* icon / ring / dot (3.3:1, non-text) */
+  --swm-emerald-700:       #15803D; /* success text on white (5.0:1)  */
+  --swm-emerald-100:       #D1FAE5;
+  --swm-emerald-50:        #ECFDF5;
+  --swm-amber-600:         #D97706; /* running dot / icon             */
+  --swm-amber-700:         #B45309; /* running text on white (4.8:1)  */
+  --swm-amber-50:          #FFFBEB;
+  --swm-red-600:           #DC2626; /* tamper dot / icon              */
+  --swm-red-700:           #B91C1C; /* tamper text, destructive copy  */
+  --swm-red-50:            #FEF2F2;
+
+  --swm-focus-ring:        #111827;
+
+  /* ---- Radius ----------------------------------------------------------- */
+  --swm-radius-sm:         8px;
+  --swm-radius-md:         12px;
+  --swm-radius-lg:         16px;
+  --swm-radius-xl:         20px;
+  --swm-radius-pill:       999px;
+
+  /* ---- Elevation · shadows replace decorative borders ------------------- */
+  --swm-shadow-card:
+    0 0 0 1px rgb(17 24 39 / 0.04),
+    0 1px 2px -1px rgb(17 24 39 / 0.05),
+    0 10px 28px -12px rgb(17 24 39 / 0.12);
+  --swm-shadow-card-hover:
+    0 0 0 1px rgb(17 24 39 / 0.06),
+    0 2px 4px -1px rgb(17 24 39 / 0.06),
+    0 14px 34px -14px rgb(17 24 39 / 0.16);
+  --swm-shadow-raised:                      /* focused / morphed card   */
+    0 0 0 1px rgb(17 24 39 / 0.05),
+    0 18px 46px -16px rgb(17 24 39 / 0.24),
+    0 4px 10px -4px rgb(17 24 39 / 0.10);
+  --swm-shadow-drawer:                      /* right sheet              */
+    0 0 0 1px rgb(17 24 39 / 0.05),
+    -24px 0 60px -28px rgb(17 24 39 / 0.22);
+  --swm-shadow-popover:
+    0 0 0 1px rgb(17 24 39 / 0.05),
+    0 12px 32px -10px rgb(17 24 39 / 0.20);
+  --swm-shadow-toast:
+    0 0 0 1px rgb(17 24 39 / 0.05),
+    0 10px 28px -8px rgb(17 24 39 / 0.18);
+  --swm-shadow-button:
+    0 1px 2px 0 rgb(17 24 39 / 0.18);
+
+  /* ---- Space (4px base) ------------------------------------------------- */
+  --swm-space-1:  4px;
+  --swm-space-2:  8px;
+  --swm-space-3:  12px;
+  --swm-space-4:  16px;
+  --swm-space-5:  20px;
+  --swm-space-6:  24px;
+  --swm-space-7:  32px;
+  --swm-space-8:  40px;
+  --swm-space-9:  48px;
+  --swm-space-10: 64px;
+
+  /* ---- Type ------------------------------------------------------------- */
+  --swm-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC",
+    "Source Han Sans SC", sans-serif;
+  --swm-font-mono: "SFMono-Regular", "JetBrains Mono", "Cascadia Code", Consolas,
+    "Liberation Mono", monospace;
+
+  --swm-text-12: 12px;   /* labels, meta            */
+  --swm-text-13: 13px;   /* dense controls          */
+  --swm-text-14: 14px;   /* list rows, toasts       */
+  --swm-text-15: 15px;   /* body, buttons, goal     */
+  --swm-text-17: 17px;   /* drawer titles           */
+  --swm-text-20: 20px;   /* sheet headings          */
+  --swm-text-26: 26px;   /* task title (desktop)    */
+  --swm-text-24: 24px;   /* task title (<=880px)    */
+  --swm-text-22: 22px;   /* task title (<=420px)    */
+
+  --swm-leading-tight: 1.25;
+  --swm-leading-body:  1.65;
+
+  /* ---- Control sizes ---------------------------------------------------- */
+  --swm-control-sm: 32px;
+  --swm-control-md: 40px;
+  --swm-control-lg: 44px;
+  --swm-hit-min:    40px; /* every interactive target >= 40x40          */
+
+  /* ---- Motion ----------------------------------------------------------- */
+  /* Framer Motion equivalent: { type:"spring", stiffness:400, damping:32 }  */
+  --swm-ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
+  --swm-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --swm-ease-in:     cubic-bezier(0.4, 0, 1, 1);
+  --swm-dur-fast:    160ms;
+  --swm-dur-base:    220ms;
+  --swm-dur-slow:    320ms;
+  --swm-dur-draw:    620ms;
+  --swm-stagger:     30ms;  /* card menu item stagger (KitesMotion)       */
+
+  /* Success-check choreography (transitions.dev "success check") */
+  --swm-check-dur:        550ms;
+  --swm-check-rotate-from: 80deg;
+  --swm-check-bob:        40px;
+  --swm-check-blur-from:  10px;
+  --swm-check-path-dur:   550ms;
+  --swm-check-path-delay: 80ms;
+
+  /* ---- Stacking --------------------------------------------------------- */
+  --swm-z-scrim:   40;
+  --swm-z-card:    45; /* card while its menu is open                  */
+  --swm-z-popover: 50;
+  --swm-z-drawer:  60;
+  --swm-z-toast:   70;
+}
+
+/* ---- Status recipes (label text is owned by better-writing) ------------ */
+/* pass : bg emerald-50 · dot/ring emerald-600 · text emerald-700           */
+/* run  : bg amber-50   · dot amber-600      · text amber-700   + pulse    */
+/* warn : same as run, dot static                                          */
+/* fail : bg red-50     · dot red-600        · text red-700                */
+/* idle : bg surface-hover · dot ink-500     · text ink-600                */
