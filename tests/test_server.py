@@ -181,6 +181,42 @@ def test_task_draft_edit_freeze_reject_and_release(verification_repo, http_serve
         assert client.patch(url_task, json={"archived": True}).json()["archived"]
 
 
+@pytest.mark.parametrize("source", ["", " \r\n--FIN--\r\n"])
+def test_http_requires_user_supplied_acceptance_to_freeze_and_run(
+    verification_repo, http_server, source,
+):
+    url = http_server(verification_repo)
+    request = {"task_id": "sales-report", "title": "生成销售汇总文件 sales.csv", "asl_spec": source}
+    with httpx.Client(base_url=url) as client:
+        response = client.post("/api/tasks", json={**request, "freeze_fin": True})
+        assert response.status_code == 422
+        assert "请至少添加一条验收条件" in response.json()["detail"]
+        assert client.get("/api/tasks").json() == {"tasks": []}
+
+        response = client.post("/api/tasks", json=request)
+        assert response.status_code == 201
+        draft = response.json()
+        assert draft["status"] == "DRAFT" and draft["asl_spec"] == source
+        assert draft["suite_checks"] == []
+        task_url = "/api/tasks/sales-report"
+        assert client.post(f"{task_url}/freeze", json={"freeze": True}).status_code == 422
+        assert client.post(f"{task_url}/run").status_code == 409
+        assert client.post(f"{task_url}/verify").status_code == 409
+        assert client.get(f"{task_url}/proof").json()["proof"] is None
+        assert client.get("/api/worktrees").json() == {"worktrees": []}
+
+        check = {"kind": "file_sha256", "path": "sales.csv", "sha256": "0" * 64}
+        assert client.patch(task_url, json={"suite_checks": [check]}).status_code == 200
+        frozen = client.post(f"{task_url}/freeze", json={"freeze": True}).json()
+        assert frozen["status"] == "FROZEN" and frozen["fin_frozen"]
+        assert frozen["asl_spec"] == source
+        assert len(frozen["suite_checks"]) == 1 and frozen["suite_checks"][0]["path"] == "sales.csv"
+        checked = client.post(f"{task_url}/run").json()
+        assert checked["status"] == "BLOCKED" and checked["latest_proof"] is None
+        assert "sales.csv" in checked["last_error"]
+        assert not list(Path(checked["worktree_path"]).glob("swm_demo_*.py"))
+
+
 def test_agent_draft_validates_output_and_falls_back(verification_repo, http_server, monkeypatch):
     adapter = CodexBackend()
     seen = []

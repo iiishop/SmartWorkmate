@@ -68,8 +68,24 @@ class ScriptedDemoBackend(ExecutionBackend):
             )],
         )
 
+    @classmethod
+    def matches_default_acceptance(cls, task_id: str, source: str, checks: list[SuiteCheck]) -> bool:
+        if len(checks) != 1:
+            return False
+        demo_source, (demo_check,) = cls.acceptance(task_id)
+        check, = checks
+        # The implicitly generated command retains the Python path used at creation.
+        command = [sys.executable, *(check.command or [])[1:]]
+        return (
+            source == demo_source.rstrip()
+            and check.model_copy(update={"command": command}) == demo_check
+        )
+
     def execute(self, request: ExecutionRequest) -> BackendResult:
-        scenario = request.task.demo_scenario or "pass_immediately"
+        scenario = request.task.demo_scenario
+        if scenario is None:
+            # Ordinary tasks using this backend check the current worktree as-is.
+            return BackendResult(CommandResult(0, "", ""))
         root = request.worktree.path
         if scenario == "tamper_detect":
             relative = f"tests/swm_tamper_{task_key(request.worktree.task_id)[:12]}.py"

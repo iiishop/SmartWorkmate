@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from smartworkmate.verification.models import SuiteCheck, TaskCreate
+from smartworkmate.backends import ScriptedDemoBackend
+from smartworkmate.verification.models import SuiteCheck, TaskCreate, TaskPatch
 from smartworkmate.verification.service import TaskService
 from smartworkmate.verification.store import TaskConflict
 from smartworkmate.worktree import GitError, GitWorktreeManager, git
@@ -82,6 +83,53 @@ def test_demo_reworks_and_signs_a_clean_real_commit(verification_repo: Path):
     assert not worktree.exists()
     assert git(verification_repo, "rev-parse", task.worktree_branch) == proof.proof.head_sha
     assert cold_service.proof(task.task_id).stale
+
+
+def test_ordinary_goal_cannot_freeze_unapproved_demo_checks(verification_repo):
+    service = TaskService(verification_repo)
+    request = TaskCreate(title="生成销售汇总文件 sales.csv", backend="demo", freeze_fin=True)
+    with pytest.raises(ValueError, match="请至少添加一条验收条件"):
+        service.create(request)
+
+    assert service.list() == []
+    assert service.list_worktrees() == []
+    assert service.store.events_after(0) == []
+
+
+def test_old_implicit_demo_proof_is_stale_after_restart(verification_repo, monkeypatch):
+    task_id = "legacy-demo"
+    service = TaskService(verification_repo)
+    source, checks = ScriptedDemoBackend.acceptance(task_id)
+    module = f"{ScriptedDemoBackend._module(task_id)}.py"
+    (verification_repo / module).write_text("def answer(): return 42\n", encoding="utf-8")
+    git(verification_repo, "add", module)
+    git(verification_repo, "commit", "-m", "Seed the old demo output")
+
+    # Recreate a signed result from before the service required explicit acceptance.
+    with monkeypatch.context() as legacy:
+        legacy.setattr(service, "_require_acceptance", lambda record: None)
+        service.create(TaskCreate(
+            task_id=task_id, title="Legacy ordinary goal", asl_spec=source,
+            suite_checks=checks, freeze_fin=True,
+        ))
+        assert service.run(task_id).status == "PASSED"
+        assert not service.proof(task_id).stale
+
+    cold = TaskService(verification_repo)
+    proof = cold.proof(task_id)
+    assert proof.stale and proof.proof.stale and "自动填入的演示条件" in proof.stale_reason
+    assert cold.get(task_id).latest_proof.stale
+    for operation in (cold.freeze, cold.run, lambda name: cold.run(name, only_verify=True)):
+        with pytest.raises(ValueError, match="自动填入的演示条件"):
+            operation(task_id)
+    assert cold.proof(task_id).proof.run_id == proof.proof.run_id
+
+    assert not cold.freeze(task_id, freeze=False).fin_frozen
+    cold.patch(task_id, TaskPatch(asl_spec=ASL, suite_checks=[]))
+    assert cold.freeze(task_id).fin_frozen
+    result = cold.run(task_id)
+    assert result.status == "PASSED" and not result.latest_proof.stale
+    assert result.latest_proof.run_id != proof.proof.run_id
 
 
 @pytest.mark.parametrize("edit", [
@@ -314,7 +362,7 @@ def test_attempt_limit_and_explicit_freeze(verification_repo):
 def test_prune_only_inactive_task_and_preserves_branch(verification_repo):
     service = TaskService(verification_repo)
     first = service.demo()
-    second = service.create(TaskCreate(title="Keep active", freeze_fin=True))
+    second = service.create(TaskCreate(title="Keep active", asl_spec=ASL, freeze_fin=True))
     manager = GitWorktreeManager(verification_repo)
     second_tree = manager.create(second.task_id, git(verification_repo, "rev-parse", "HEAD"))
     shutil.rmtree(first.worktree_path)
@@ -328,7 +376,7 @@ def test_prune_only_inactive_task_and_preserves_branch(verification_repo):
 
 def test_recovers_interrupted_run_without_claiming_a_proof(verification_repo):
     first = TaskService(verification_repo)
-    task = first.create(TaskCreate(title="Interrupted", freeze_fin=True))
+    task = first.create(TaskCreate(title="Interrupted", asl_spec=ASL, freeze_fin=True))
     with first.store.locked(task.task_id):
         record = first.store.read(task.task_id)
         record.status = "VERIFYING"

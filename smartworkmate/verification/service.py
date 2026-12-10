@@ -14,7 +14,8 @@ from .models import (
 from .pipeline import VerificationPipeline, event
 from .proofs import read_proof, sign_freeze
 from .spec import (
-    committed_protected_digest, digest, filesystem_protected_digest, lint_asl, protected_paths,
+    asl_body, committed_protected_digest, digest, filesystem_protected_digest, lint_asl,
+    protected_paths,
 )
 from .store import TaskConflict, TaskNotFound, TaskStore
 
@@ -38,13 +39,13 @@ class TaskService:
         candidate = definition.model_dump(mode="json")
         candidate["task_id"] = task_id
         candidate["backend"] = self.registry.get(definition.backend).name
-        if candidate["backend"] == "demo" and (
-            definition.demo_scenario or (not definition.asl_spec.strip() and not definition.suite_checks)
+        if (
+            candidate["backend"] == "demo" and definition.demo_scenario is not None
+            and not asl_body(definition.asl_spec) and not definition.suite_checks
         ):
             asl, checks = ScriptedDemoBackend.acceptance(task_id)
-            if not definition.asl_spec.strip() and not definition.suite_checks:
-                candidate["asl_spec"] = asl
-                candidate["suite_checks"] = [check.model_dump(mode="json") for check in checks]
+            candidate["asl_spec"] = asl
+            candidate["suite_checks"] = [check.model_dump(mode="json") for check in checks]
         normalized = TaskCreate.model_validate(candidate)
         now = utc_now()
         record = TaskRecord(definition=normalized, task_id=task_id, created_at=now, updated_at=now)
@@ -100,7 +101,9 @@ class TaskService:
             if freeze and record.freeze is None:
                 self._freeze(record)
                 self._save(record, event(record, "task.frozen", "Acceptance frozen with --FIN--"))
-            elif not freeze and record.freeze is not None:
+            elif freeze:
+                self._require_acceptance(record)
+            elif record.freeze is not None:
                 self._reconcile(record)
                 record.status, record.freeze, record.last_error = "DRAFT", None, None
                 record.gates = new_gates()
@@ -115,6 +118,7 @@ class TaskService:
                 raise TaskConflict("Restore the archived task before running verification")
             if record.freeze is None:
                 raise TaskConflict("Freeze acceptance with --FIN-- before running verification")
+            self._require_acceptance(record)
             self._reconcile(record)
             backend = None if only_verify else self.registry.get(record.definition.backend)
             self.pipeline.run(record, backend)
@@ -169,7 +173,19 @@ class TaskService:
                 removed.append(tree.task_id)
         return removed
 
+    @staticmethod
+    def _require_acceptance(record: TaskRecord) -> None:
+        definition = record.definition
+        source = asl_body(definition.asl_spec)
+        if not source and not definition.suite_checks:
+            raise ValueError("请至少添加一条验收条件，再锁定任务。")
+        if definition.demo_scenario is None and ScriptedDemoBackend.matches_default_acceptance(
+            record.task_id, source, definition.suite_checks,
+        ):
+            raise ValueError("任务使用了自动填入的演示条件。请解锁并替换为实际验收条件，再锁定任务。")
+
     def _freeze(self, record: TaskRecord) -> None:
+        self._require_acceptance(record)
         definition = record.definition
         validation = lint_asl(definition.title, definition.asl_spec, definition.suite_checks)
         if not validation["valid"]:
@@ -253,6 +269,7 @@ class TaskService:
         response.stdout, response.stderr = proof.logs_excerpt["stdout"], proof.logs_excerpt["stderr"]
         response.diff_summary = proof.diff_summary
         try:
+            self._require_acceptance(record)
             if record.run_id != record.proof_run_id or record.status != "PASSED":
                 raise ValueError("Task state changed after this proof was issued")
             tree = tree or self.worktrees.get(record.task_id)
