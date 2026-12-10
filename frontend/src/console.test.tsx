@@ -57,6 +57,7 @@ describe('v2 控制中心', () => {
     const user = userEvent.setup()
     view(<App />)
     expect(await screen.findByRole('heading', { name: task.title })).toBeVisible()
+    expect(screen.queryByRole('dialog', { name: '高级工具' })).toBeNull()
     expect(screen.getAllByTestId('task-card')).toHaveLength(1)
     expect(document.body.textContent).not.toMatch(/（人话）|新手|零代码|不靠 AI 自述|用真实运行结果判断|放心使用|不需要安装任何东西|无需外部密钥/)
     const more = screen.getByRole('button', { name: '更多操作' })
@@ -67,6 +68,30 @@ describe('v2 控制中心', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '任务操作' })).toBeNull())
     await waitFor(() => expect(more).toHaveFocus())
+  })
+
+  it('从高级工具链接打开诊断抽屉，并可用 Escape 返回任务', async () => {
+    const originalUrl = window.location.href
+    window.history.replaceState(null, '', '/?mode=advanced')
+    const fetchSession = sessionFetch()
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/doctor') return Promise.resolve(apiResponse({ tools: [tool] }))
+      if (url === '/api/worktrees') return Promise.resolve(apiResponse({ worktrees: [] }))
+      return fetchSession(url)
+    }))
+    try {
+      const user = userEvent.setup()
+      view(<App />)
+      const panel = await screen.findByRole('dialog', { name: '高级工具' })
+      expect(await within(panel).findByText('Multica')).toBeVisible()
+      await waitFor(() => expect(within(panel).getByLabelText('项目文件夹路径')).toHaveValue('/tmp/repo'))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '高级工具' })).toBeNull())
+      expect(screen.getByTestId('advanced-btn')).toHaveFocus()
+      expect(screen.getByRole('heading', { name: task.title })).toBeVisible()
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
   })
 
   it('通过 SSE 事件更新检查，并在返修重试时清除前一轮状态', () => {

@@ -129,7 +129,8 @@ export function Advanced({ project, changeProject, events, connection, onClose, 
   demo: () => void
   busy: boolean
 }) {
-  const [path, setPath] = useState(project?.repo_root ?? '')
+  const [editedPath, setPath] = useState<string>()
+  const path = editedPath ?? project?.repo_root ?? ''
   const [tools, setTools] = useState<Tool[]>()
   const [trees, setTrees] = useState<Awaited<ReturnType<typeof api.worktrees>>['worktrees']>([])
   const [checking, setChecking] = useState(false)
@@ -161,7 +162,10 @@ export function Advanced({ project, changeProject, events, connection, onClose, 
         e.preventDefault()
         setSwitching(true)
         setError('')
-        try { await changeProject(path.trim()) }
+        try {
+          await changeProject(path.trim())
+          setPath(undefined)
+        }
         catch (failure) { setError(errorText(failure)) }
         finally { setSwitching(false) }
       }}>

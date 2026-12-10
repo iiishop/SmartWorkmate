@@ -16,7 +16,9 @@ export function App() {
   const session = useSession()
   const { task, project, activities } = session
   const reduce = useReducedMotion()
-  const [panel, setPanel] = useState<Panel>()
+  const [panel, setPanel] = useState<Panel | undefined>(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'advanced' ? 'advanced' : undefined,
+  )
   const [action, setAction] = useState<InlineAction>()
   const [inlineRun, setInlineRun] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -26,6 +28,7 @@ export function App() {
   const actionInFlight = useRef(false)
   const cardRef = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement>()
+  const advancedButton = useRef<HTMLButtonElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
   const primaryButton = useRef<HTMLButtonElement>(null)
   const inlineHeading = useRef<HTMLDivElement>(null)
@@ -69,6 +72,7 @@ export function App() {
       return
     }
     const overflow = document.body.style.overflow
+    if (!opener.current) opener.current = advancedButton.current ?? undefined
     page?.setAttribute('inert', '')
     document.body.style.overflow = 'hidden'
     return () => {
@@ -176,7 +180,7 @@ export function App() {
           <span>SmartWorkmate</span>
         </div>
         <div className="top-actions">
-          <button className="button quiet" type="button" data-testid="advanced-btn" aria-haspopup="dialog"
+          <button className="button quiet" type="button" ref={advancedButton} data-testid="advanced-btn" aria-haspopup="dialog"
             aria-expanded={panel === 'advanced'} onClick={() => open('advanced')}><SlidersHorizontal size={17} /><span>高级工具</span></button>
           <button className="button primary" type="button" data-anticipate data-testid="new-task-btn" onClick={() => open('new')} disabled={!project}>
             <Plus size={16} /> 新建任务

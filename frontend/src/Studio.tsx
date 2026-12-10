@@ -269,11 +269,11 @@ export function Studio({ task, repo, onClose, onSaved }: {
       </div>
 
       <motion.div layout transition={stepSpring} className="studio-step">
-        <AnimatePresence initial={false} custom={direction.current}>
+        <AnimatePresence initial={false} custom={direction.current} mode="popLayout">
           {step > 1 && <motion.section key={step} className="studio-fields"
             initial={reduce ? false : { opacity: 0, x: direction.current * 14 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: reduce ? 0 : direction.current * -14, position: 'absolute', inset: 0, pointerEvents: 'none' }}
+            exit={{ opacity: 0, x: reduce ? 0 : direction.current * -14 }}
             transition={{ duration: .18, ease: easeOut }}>
             {step === 2 ? <>
               <label className="field">任务名称<input data-testid="studio-title" value={fields.title}
