@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from smartworkmate import configure_cli_encoding
 from smartworkmate.backends import BackendRegistry
 from smartworkmate.verification.models import SuiteSpec, TaskCreate
 from smartworkmate.verification.service import TaskService
@@ -100,9 +101,7 @@ def _from_arguments(args: argparse.Namespace) -> TaskCreate:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
+    configure_cli_encoding()
     args = _parser().parse_args(argv)
     try:
         if args.command == "serve":

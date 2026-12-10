@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from smartworkmate import configure_cli_encoding
+
 from .ir import compile_to_ir
 from .parser import parse_spec
 from .pytest_codegen import generate_pytest_module
@@ -19,6 +21,7 @@ from .reporting import (
 
 
 def main() -> int:
+    configure_cli_encoding()
     parser = argparse.ArgumentParser(
         prog="smartworkmate-acceptance",
         description="Compile ASL acceptance spec and generate verdict artifacts",
