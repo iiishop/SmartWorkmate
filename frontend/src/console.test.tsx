@@ -94,8 +94,31 @@ describe('v2 控制中心', () => {
     }
   })
 
+  it('从列表摘要分别显示过期与有效的通过结果', async () => {
+    const valid: Task = {
+      task_id: task.task_id, title: task.title, description: task.description,
+      status: 'PASSED', stale: false, fin_frozen: true, worktree_active: true,
+      backend: task.backend, max_attempts: task.max_attempts,
+    }
+    const expired = { ...valid, task_id: 'old-sales', title: '旧销售任务', stale: true }
+    const fetchSession = sessionFetch({ ...valid, latest_proof: { stale: false } })
+    vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/tasks'
+      ? Promise.resolve(apiResponse({ tasks: [valid, expired] }))
+      : fetchSession(url)))
+    view(<App />)
+    const list = within(screen.getByTestId('task-list'))
+    const staleRow = await list.findByRole('button', { name: '旧销售任务 · 证明已过期' })
+    expect(staleRow.querySelector('.rail-mark')).toHaveAttribute('data-tone', 'fail')
+    const validRow = list.getByRole('button', { name: task.title + ' · 检查通过' })
+    expect(validRow.querySelector('.rail-mark')).toHaveAttribute('data-tone', 'pass')
+  })
+
   it('通过 SSE 事件更新检查，并在返修重试时清除前一轮状态', () => {
-    const running = applyActivity(task, event('run.started', { payload: { status: 'RUNNING' } }))
+    const passed: Task = { ...task, status: 'PASSED', stale: false, worktree_active: true }
+    const expired = applyActivity(passed, event('worktree.cleaned', { payload: { status: 'PASSED' } }))
+    expect(expired).toMatchObject({ stale: true, worktree_active: false })
+    const running = applyActivity(expired, event('run.started', { payload: { status: 'RUNNING' } }))
+    expect(running.stale).toBeUndefined()
     const first = applyActivity(running, event('gate.updated', { attempt: 1, gate_index: 0, gate_status: 'passed' }))
     const retry = applyActivity(first, event('gate.updated', {
       attempt: 2, gate_index: 1, gate_status: 'running', payload: { status: 'RUNNING', elapsed_ms: 12 },

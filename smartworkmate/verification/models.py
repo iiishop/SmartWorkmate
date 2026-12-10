@@ -226,6 +226,7 @@ class TaskSummary(BaseModel):
     updated_at: str
     attempt: int
     worktree_active: bool
+    stale: bool = False
 
 
 class TaskDetail(TaskSummary):

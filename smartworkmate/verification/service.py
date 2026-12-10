@@ -68,11 +68,14 @@ class TaskService:
         return self._detail(record)
 
     def list(self) -> list[TaskSummary]:
-        active = {tree.task_id for tree in self.worktrees.list() if tree.active}
-        return [
-            self._summary(self._recover(record), record.task_id in active)
-            for record in self.store.tasks()
-        ]
+        active_trees = {tree.task_id: tree for tree in self.worktrees.list() if tree.active}
+        summaries = []
+        for record in self.store.tasks():
+            record = self._recover(record)
+            tree = active_trees.get(record.task_id)
+            stale = record.status == "PASSED" and (tree is None or self._proof(record, tree).stale)
+            summaries.append(self._summary(record, tree is not None, stale))
+        return summaries
 
     def get(self, task_id: str) -> TaskDetail:
         return self._detail(self._recover(self.store.read(task_id)))
@@ -249,6 +252,9 @@ class TaskService:
             stderr=history[-1].stderr if history else "",
         )
         if record.proof_run_id is None:
+            if record.status == "PASSED":
+                response.stale, response.stale_reason = True, "The task has no signed proof"
+                return response
             pin = record.gates[3]
             if pin.status == "failed":
                 response.stale, response.stale_reason = True, pin.detail
@@ -287,7 +293,7 @@ class TaskService:
         return response
 
     @staticmethod
-    def _summary(record: TaskRecord, active: bool) -> TaskSummary:
+    def _summary(record: TaskRecord, active: bool, stale: bool) -> TaskSummary:
         definition = record.definition
         return TaskSummary(
             task_id=record.task_id, title=definition.title, description=definition.description,
@@ -295,6 +301,7 @@ class TaskService:
             max_attempts=definition.max_attempts, archived=record.archived,
             created_at=record.created_at, updated_at=record.updated_at,
             attempt=record.current_attempt, worktree_active=active,
+            stale=record.status == "PASSED" and stale,
         )
 
     def _detail(self, record: TaskRecord) -> TaskDetail:
@@ -304,7 +311,7 @@ class TaskService:
             tree = None
         proof = self._proof(record, tree)
         return TaskDetail(
-            **self._summary(record, bool(tree and tree.active)).model_dump(),
+            **self._summary(record, bool(tree and tree.active), proof.stale).model_dump(),
             asl_spec=record.definition.asl_spec, suite_checks=record.definition.suite_checks,
             protected_paths=protected_paths(record.definition),
             demo_scenario=record.definition.demo_scenario,

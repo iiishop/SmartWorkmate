@@ -6,6 +6,7 @@ export function applyActivity(task: Task, event: Activity): Task {
   const status = payload?.status as TaskStatus | undefined
   const hasGate = event.gate_index != null && gates[event.gate_index] && event.gate_status
   const attempt = event.attempt ?? task.attempt
+  const cleaned = event.type === 'worktree.cleaned'
   const reset = event.type === 'run.started' || (event.type === 'gate.updated' && (attempt ?? 0) > (task.attempt ?? 0))
   const nextGates = reset ? gates.map(() => ({ status: 'pending' as const })) : gates.map((_, index) => gateState(task, index))
   if (hasGate) {
@@ -16,9 +17,10 @@ export function applyActivity(task: Task, event: Activity): Task {
   }
   return {
     ...task, attempt, gates: nextGates, status: status && status in taskStates ? status : task.status,
-    worktree_active: event.type === 'worktree.cleaned' ? false : task.worktree_active,
+    worktree_active: cleaned ? false : task.worktree_active,
+    stale: cleaned && task.status === 'PASSED' ? true : task.stale,
     fin_frozen: typeof payload?.fin_frozen === 'boolean' ? payload.fin_frozen : task.fin_frozen,
-    ...(reset ? { latest_proof: undefined, latest_lvf: undefined } : {}),
+    ...(reset ? { stale: undefined, latest_proof: undefined, latest_lvf: undefined } : {}),
   }
 }
 

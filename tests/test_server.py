@@ -289,6 +289,8 @@ def test_live_sse_replay_demo_and_cleanup(verification_repo, http_server):
 
         proof = events.get(f"/api/tasks/{task['task_id']}/proof").json()
         assert not proof["stale"] and proof["proof"]["head_sha"] == task["latest_proof"]["head_sha"]
+        [summary] = events.get("/api/tasks").json()["tasks"]
+        assert summary["status"] == "PASSED" and summary["stale"] is False
         assert events.post(f"/api/tasks/{task['task_id']}/verify").json()["status"] == "PASSED"
         worktrees = events.get("/api/worktrees").json()["worktrees"]
         assert worktrees[0]["task_id"] == task["task_id"]
@@ -296,6 +298,8 @@ def test_live_sse_replay_demo_and_cleanup(verification_repo, http_server):
         assert cleanup.status_code == 200 and cleanup.json()["cleaned"]
         assert not Path(task["worktree_path"]).exists()
         assert events.get(f"/api/tasks/{task['task_id']}/proof").json()["stale"]
+        [summary] = events.get("/api/tasks").json()["tasks"]
+        assert summary["status"] == "PASSED" and summary["stale"] is True
         assert events.post(f"/api/worktrees/{task['task_id']}/cleanup").json()["cleaned"] is False
 
 

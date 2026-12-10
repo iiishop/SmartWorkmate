@@ -83,6 +83,7 @@ def test_demo_reworks_and_signs_a_clean_real_commit(verification_repo: Path):
     assert not worktree.exists()
     assert git(verification_repo, "rev-parse", task.worktree_branch) == proof.proof.head_sha
     assert cold_service.proof(task.task_id).stale
+    assert cold_service.list()[0].stale
 
 
 def test_ordinary_goal_cannot_freeze_unapproved_demo_checks(verification_repo):
@@ -118,7 +119,10 @@ def test_old_implicit_demo_proof_is_stale_after_restart(verification_repo, monke
     cold = TaskService(verification_repo)
     proof = cold.proof(task_id)
     assert proof.stale and proof.proof.stale and "自动填入的演示条件" in proof.stale_reason
-    assert cold.get(task_id).latest_proof.stale
+    detail = cold.get(task_id)
+    assert detail.stale and detail.latest_proof.stale
+    [summary] = cold.list()
+    assert summary.status == "PASSED" and summary.stale
     for operation in (cold.freeze, cold.run, lambda name: cold.run(name, only_verify=True)):
         with pytest.raises(ValueError, match="自动填入的演示条件"):
             operation(task_id)
@@ -130,6 +134,7 @@ def test_old_implicit_demo_proof_is_stale_after_restart(verification_repo, monke
     result = cold.run(task_id)
     assert result.status == "PASSED" and not result.latest_proof.stale
     assert result.latest_proof.run_id != proof.proof.run_id
+    assert not cold.list()[0].stale
 
 
 @pytest.mark.parametrize("edit", [
@@ -324,24 +329,29 @@ def test_proof_is_stale_after_dirty_head_drift_and_artifact_edit(verification_re
     proof = service.proof(task.task_id)
     assert not proof.stale
     assert not proof.proof.stale
+    assert not service.list()[0].stale
 
     dirty = path / "untracked.txt"
     dirty.touch()
     state = service.proof(task.task_id)
     assert state.stale and state.proof.stale
     assert "dirty" in state.stale_reason
+    assert service.list()[0].stale
     dirty.unlink()
     assert not service.proof(task.task_id).stale
+    assert not service.list()[0].stale
 
     git(path, "commit", "--allow-empty", "-m", "Different commit")
     state = service.proof(task.task_id)
     assert state.stale and "HEAD changed" in state.stale_reason
+    assert service.list()[0].stale
 
     lvf, = service.store.proofs.glob("*/*/verdict.lvf")
     lvf.write_text("fake passed", encoding="utf-8")
     state = service.proof(task.task_id)
     assert state.stale and state.proof is None and state.lvf is None
     assert "integrity" in state.stale_reason
+    assert service.list()[0].stale
 
 
 def test_attempt_limit_and_explicit_freeze(verification_repo):
