@@ -46,6 +46,8 @@ def normalize_directory(value: str) -> str:
 def _resolve_opencode_executable() -> list[str]:
     raw = os.environ.get("OPENCODE_EXECUTABLE", "").strip()
     if raw:
+        if Path(raw).is_file():
+            return [str(Path(raw).resolve())]
         parts = shlex.split(raw)
         if not parts:
             raise ValueError("OPENCODE_EXECUTABLE must not be empty")

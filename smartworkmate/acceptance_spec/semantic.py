@@ -16,6 +16,8 @@ from .ast import (
 class SemanticError:
     code: str
     message: str
+    line: int = 1
+    column: int = 1
 
 
 class SemanticValidationError(ValueError):
@@ -56,7 +58,9 @@ def validate_semantics(spec: SpecDocument) -> None:
         )
 
     for idx, statement in enumerate(spec.expect, start=1):
-        errors.extend(_validate_statement(statement, idx, alias_map))
+        for error in _validate_statement(statement, idx, alias_map):
+            error.line, error.column = statement.line, statement.column
+            errors.append(error)
 
     if errors:
         raise SemanticValidationError(errors)

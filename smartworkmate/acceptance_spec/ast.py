@@ -77,3 +77,5 @@ class Comparison:
 @dataclass(slots=True)
 class ExpectStatement:
     predicates: list[Comparison]
+    line: int = 1
+    column: int = 1

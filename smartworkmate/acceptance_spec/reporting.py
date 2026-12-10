@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+from .ir import IRSpec
 from .pytest_runner import PytestRunResult
 from .verdict_schema import (
     CheckResult,
@@ -26,6 +27,34 @@ class CheckPlan:
 @dataclass(slots=True)
 class StatementPlan:
     checks: list[CheckPlan]
+
+
+def build_statement_plans(ir: IRSpec) -> list[StatementPlan]:
+    plans: list[StatementPlan] = []
+    for statement in ir.statements:
+        checks: list[CheckPlan] = []
+        for idx, value in enumerate(statement.value_checks, start=1):
+            checks.append(
+                CheckPlan(
+                    key=f"value_{idx}",
+                    kind="value",
+                    label=f"{value.left_code} {value.op} {value.right_code}",
+                )
+            )
+        for idx, perf in enumerate(statement.perf_checks, start=1):
+            if perf.warmup_count:
+                perf_args = f"{perf.sample_count}, {perf.warmup_count}"
+            else:
+                perf_args = f"{perf.sample_count}"
+            checks.append(
+                CheckPlan(
+                    key=f"perf_{idx}",
+                    kind="perf",
+                    label=f"{perf.metric}({perf_args}) {perf.op} {perf.threshold}",
+                )
+            )
+        plans.append(StatementPlan(checks=checks))
+    return plans
 
 
 def build_verdict_from_pytest(
@@ -164,6 +193,13 @@ def _statement_results_from_junit(
                 status="error",
                 detail=detail,
                 checks=_map_check_results(index, "error", detail, statement_plans),
+            )
+            continue
+        if testcase.find("skipped") is not None:
+            by_index[index] = StatementResult(
+                statement_index=index, status="error",
+                detail="acceptance assertion was skipped",
+                checks=_map_check_results(index, "error", "", statement_plans),
             )
             continue
         by_index[index] = StatementResult(

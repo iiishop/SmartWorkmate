@@ -149,20 +149,17 @@ def test_default_executable_falls_back_to_npx(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_default_executable_falls_back_to_appdata(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
+    appdata = tmp_path / "AppData" / "Roaming"
+    candidate = appdata / "npm" / "opencode.cmd"
+    candidate.parent.mkdir(parents=True)
+    candidate.touch()
     monkeypatch.delenv("OPENCODE_EXECUTABLE", raising=False)
-    monkeypatch.setenv("APPDATA", r"C:\Users\iiishop\AppData\Roaming")
+    monkeypatch.setenv("APPDATA", str(appdata))
     monkeypatch.setattr(opencode_tools.shutil, "which", lambda _name: None)
-    monkeypatch.setattr(
-        opencode_tools.Path,
-        "exists",
-        lambda self: str(self).endswith(r"npm\opencode.cmd"),
-    )
 
-    resolved = opencode_tools._resolve_opencode_executable()
-
-    assert resolved == [r"C:\Users\iiishop\AppData\Roaming\npm\opencode.cmd"]
+    assert opencode_tools._resolve_opencode_executable() == [str(candidate)]
 
 
 def test_scan_task_markdown_documents_collects_only_fin_marked_files(
