@@ -35,7 +35,8 @@ def execute_checks(
 def _pytest(
     root: Path, args: list[str], junit: Path, timeout: float, *, isolation: bool = False,
 ) -> CommandResult:
-    command = [sys.executable, "-I", "-B", "-c", _PYTEST_ENTRY, str(root)]
+    # Isolated mode ignores PYTHONUTF8, so select UTF-8 at interpreter startup.
+    command = [sys.executable, "-I", "-B", "-X", "utf8", "-c", _PYTEST_ENTRY, str(root)]
     if isolation:
         command.extend(["-c", os.devnull, "--noconftest", "--rootdir", str(junit.parent)])
     # Remove ambient flags that can select fewer tests or change exit semantics.

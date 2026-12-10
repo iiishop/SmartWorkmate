@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from smartworkmate.acceptance_spec.pytest_runner import run_pytest
 from smartworkmate.backends import ScriptedDemoBackend
+from smartworkmate.verification.checks import _pytest
 from smartworkmate.verification.models import SuiteCheck, TaskCreate, TaskPatch
 from smartworkmate.verification.service import TaskService
 from smartworkmate.verification.store import TaskConflict
@@ -320,6 +322,27 @@ def test_pytest_skips_do_not_count_as_passes(verification_repo):
     assert result.status == "BLOCKED"
     assert "1 skipped case(s)" in result.last_error
     assert result.latest_proof is None
+
+
+@pytest.mark.parametrize("runner", ["standalone", "asl", "suite"])
+def test_pytest_preserves_unicode_failure_output(tmp_path, monkeypatch, runner):
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    test_file = tmp_path / "test_unicode.py"
+    test_file.write_text(
+        "def test_failure():\n    assert 'déjà' == 'résultat'\n",
+        encoding="utf-8",
+    )
+
+    if runner == "standalone":
+        result = run_pytest(test_file, workdir=tmp_path)
+    else:
+        result = _pytest(
+            tmp_path, [str(test_file)], tmp_path / "junit.xml", 30, isolation=runner == "asl",
+        )
+
+    assert result.exit_code == 1
+    assert "assert 'déjà' == 'résultat'" in result.stdout
 
 
 def test_proof_is_stale_after_dirty_head_drift_and_artifact_edit(verification_repo):
