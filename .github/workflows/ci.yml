@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [feat/smartworkmate-v2, refactor, main]
+  pull_request:
+    branches: [feat/smartworkmate-v2, refactor, main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.11'
+          - os: ubuntu-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.13'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Run Python tests
+        run: uv run --locked pytest -q
+      - name: Probe installed tools
+        run: uv run --locked smartworkmate doctor --json
+      - name: Check acceptance CLI entry point
+        run: uv run --locked smartworkmate-acceptance --help
+      - name: Build source distribution and wheel
+        if: matrix.python == '3.13'
+        run: uv build
+
+  frontend:
+    name: Frontend and bundle parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm --prefix frontend ci
+      - name: Typecheck
+        run: npm --prefix frontend run typecheck
+      - name: Run frontend tests
+        run: npm --prefix frontend test
+      - name: Build frontend
+        run: npm --prefix frontend run build
+      - name: Compare generated and committed assets
+        shell: bash
+        run: |
+          changes=$(git status --porcelain=v1 --untracked-files=all -- smartworkmate/web_dist)
+          if [[ -n "$changes" ]]; then
+            printf 'Rebuild and commit smartworkmate/web_dist:\n%s\n' "$changes"
+            exit 1
+          fi
